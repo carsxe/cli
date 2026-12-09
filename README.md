@@ -185,20 +185,22 @@ carsxe history --vin 1HGBH41JXMN109186
 
 ### `recalls` — Safety Recalls
 
-Check for open safety recalls on a vehicle.
+Check for open safety recalls on a vehicle. `--country` selects the market. Omit it to use the United States. `ca`, `mx`, and `auto` can return HTTP 400 `{ "success": false, "message": "Unsupported country. Use us, ca, mx, or auto." }` until that market is enabled.
 
 ```bash
-carsxe recalls --vin <vin>
+carsxe recalls --vin <vin> [--country <us|ca|mx|auto>]
 ```
 
-| Option        | Required | Description                   |
-| ------------- | -------- | ----------------------------- |
-| `--vin <vin>` | Yes      | Vehicle Identification Number |
+| Option                | Required | Description                                                               |
+| --------------------- | -------- | ------------------------------------------------------------------------- |
+| `--vin <vin>`         | Yes      | Vehicle Identification Number                                             |
+| `--country <country>` | No       | Recall market: `us`, `ca`, `mx`, or `auto`. Invalid values error locally. |
 
-**Example:**
+**Examples:**
 
 ```bash
-carsxe recalls --vin 1HGBH41JXMN109186
+carsxe recalls --vin 1HGCM82633A004352 --country us
+carsxe recalls --vin WA13ABGE4NB028025 --country ca
 ```
 
 ---

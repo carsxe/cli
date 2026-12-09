@@ -14,7 +14,7 @@ export type APITypes = {
     country?: string,
   ): Promise<unknown>;
   history(key: string, vin: string): Promise<unknown>;
-  recalls(key: string, vin: string): Promise<unknown>;
+  recalls(key: string, vin: string, country?: string): Promise<unknown>;
   internationalVin(key: string, vin: string): Promise<unknown>;
   plateDecoder(
     key: string,

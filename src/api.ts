@@ -100,8 +100,8 @@ export const api: APITypes = {
   history(key: string, vin: string) {
     return doGet(key, "history", { vin });
   },
-  recalls(key: string, vin: string) {
-    return doGet(key, "v1/recalls", { vin });
+  recalls(key: string, vin: string, country?: string) {
+    return doGet(key, "v1/recalls", { vin, country });
   },
   internationalVin(key: string, vin: string) {
     return doGet(key, "v1/international-vin-decoder", { vin });

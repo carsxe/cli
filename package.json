@@ -10,7 +10,7 @@
     "dev": "tsc --watch",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src --ext .ts",
-    "test": "echo \"No tests yet\"",
+    "test": "npm run build && node --test test/*.test.cjs",
     "clean": "rm -rf dist",
     "prepublishOnly": "npm run build"
   },

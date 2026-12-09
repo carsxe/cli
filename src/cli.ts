@@ -4,6 +4,7 @@ import { Command, Option } from "commander";
 import { browserLogin } from "./browser-auth";
 import { version } from "../package.json";
 import { api } from "./api";
+import { parseRecallCountry } from "./recallCountry";
 import {
   configFilePath,
   getSavedKey,
@@ -247,9 +248,14 @@ program
   .command("recalls")
   .description("Get open safety recalls for a vehicle from a VIN")
   .requiredOption("--vin <vin>", "Vehicle Identification Number")
+  .option(
+    "--country <country>",
+    "Recall market: us, ca, mx, or auto (default: omit, United States). ca, mx, and auto can return HTTP 400 until enabled",
+    (value: string) => parseRecallCountry(value),
+  )
   .action(async (opts, cmd) => {
     const { raw, table } = cmd.parent.opts();
-    await run((k) => api.recalls(k, opts.vin), raw, table);
+    await run((k) => api.recalls(k, opts.vin, opts.country), raw, table);
   });
 
 // ── international-vin ──────────────────────────────────────────────────────
