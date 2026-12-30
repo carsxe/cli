@@ -31,11 +31,11 @@ async function throwWithBody(res: Response): Promise<never> {
   throw new Error(`HTTP ${res.status} ${res.statusText}${detail}`);
 }
 
-async function doGet(
+async function getResponse(
   apiKey: string,
   endpoint: string,
-  params: Params = {},
-): Promise<unknown> {
+  params: Params,
+): Promise<Response> {
   const url = buildUrl(endpoint, apiKey, params);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
@@ -46,13 +46,22 @@ async function doGet(
     clearTimeout(timer);
   }
   if (!res.ok) return throwWithBody(res);
+  return res;
+}
+
+async function doGet(
+  apiKey: string,
+  endpoint: string,
+  params: Params = {},
+): Promise<unknown> {
+  const res = await getResponse(apiKey, endpoint, params);
   return res.json();
 }
 
 async function doPost(
   apiKey: string,
   endpoint: string,
-  body: Record<string, string>,
+  body: Record<string, unknown>,
 ): Promise<unknown> {
   const url = buildUrl(endpoint, apiKey);
   const controller = new AbortController();
@@ -126,6 +135,104 @@ export const api: APITypes = {
   },
   ymm(key: string, year: string, make: string, model: string, trim?: string) {
     return doGet(key, "v1/ymm", { year, make, model, trim });
+  },
+  recallsYmm(key: string, year: string, make: string, model: string) {
+    return doGet(key, "v1/recalls-ymm", { year, make, model });
+  },
+  recallsBatchSubmit(
+    key: string,
+    body: {
+      vins?: string[];
+      csv?: string;
+      csvUrl?: string;
+      webhookUrl?: string;
+    },
+  ) {
+    const payload: Record<string, unknown> = {};
+    if (body.vins !== undefined) payload.vins = body.vins;
+    if (body.csv !== undefined) payload.csv = body.csv;
+    if (body.csvUrl !== undefined) payload.csvUrl = body.csvUrl;
+    if (body.webhookUrl !== undefined) payload.webhookUrl = body.webhookUrl;
+    return doPost(key, "v1/recalls-batch/submit", payload);
+  },
+  recallsBatchStatus(key: string, batchId: string) {
+    return doGet(key, "v1/recalls-batch/status", { batchId });
+  },
+  recallsBatchResults(key: string, batchId: string) {
+    return doGet(key, "v1/recalls-batch/results", { batchId });
+  },
+  async recallsBatchDownload(key: string, batchId: string) {
+    const res = await getResponse(key, "v1/recalls-batch/download", {
+      batchId,
+    });
+    return res.text();
+  },
+  ymmOptions(
+    key: string,
+    dimension?: string,
+    year?: string,
+    make?: string,
+    model?: string,
+    trim?: string,
+  ) {
+    return doGet(key, "v1/ymm-options", { dimension, year, make, model, trim });
+  },
+  ownershipVin(key: string, vin: string, include?: string) {
+    return doGet(key, "v1/ownership/vin", { vin, include });
+  },
+  ownershipPerson(
+    key: string,
+    firstName: string,
+    lastName: string,
+    address: string,
+    zip: string,
+    include?: string,
+  ) {
+    return doGet(key, "v1/ownership/person", {
+      first_name: firstName,
+      last_name: lastName,
+      address,
+      zip,
+      include,
+    });
+  },
+  ownershipAddress(
+    key: string,
+    address: string,
+    zip: string,
+    include?: string,
+    variant?: string,
+  ) {
+    return doGet(key, "v1/ownership/address", {
+      address,
+      zip,
+      include,
+      variant,
+    });
+  },
+  ownershipZip(
+    key: string,
+    zip: string,
+    gender?: string,
+    minAge?: string,
+    maxAge?: string,
+    income?: string,
+    page?: string,
+    limit?: string,
+    include?: string,
+    variant?: string,
+  ) {
+    return doGet(key, "v1/ownership/zip", {
+      zip,
+      gender,
+      min_age: minAge,
+      max_age: maxAge,
+      income,
+      page,
+      limit,
+      include,
+      variant,
+    });
   },
   images(
     key: string,

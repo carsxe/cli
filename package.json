@@ -1,6 +1,6 @@
 {
   "name": "@carsxe/cli",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "CarsXE API command-line interface — query vehicle data from your terminal or AI agent",
   "bin": {
     "carsxe": "./dist/cli.js"
@@ -30,7 +30,8 @@
   "homepage": "https://carsxe.com",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/carsxe/cli.git"
+    "url": "https://github.com/carsxe/mono.git",
+    "directory": "integrations/cli"
   },
   "bugs": {
     "url": "https://github.com/carsxe/cli/issues"
@@ -51,6 +52,7 @@
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "eslint": "^8.57.0",
+    "eslint-config-prettier": "^9.1.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.0.0"
   }

@@ -1,12 +1,17 @@
 module.exports = {
   root: true,
-  extends: ["@carsxe/eslint-config"],
+  extends: [
+    "eslint:recommended",
+    "plugin:@typescript-eslint/recommended",
+    "prettier",
+  ],
   parserOptions: {
     project: "./tsconfig.json",
     tsconfigRootDir: __dirname,
   },
   rules: {
-    "no-console": "off",
+    "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
+    "@typescript-eslint/no-explicit-any": "warn",
   },
   ignorePatterns: [".eslintrc.cjs"],
 };
