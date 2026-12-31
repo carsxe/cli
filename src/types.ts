@@ -1,3 +1,28 @@
+import type { CollateralVehicle } from "./collateralVehicles";
+
+/** Exactly one of vin; plate + state (US); or year + make + model + trim. */
+export type DimensionsInput = {
+  vin?: string;
+  plate?: string;
+  state?: string;
+  year?: string;
+  make?: string;
+  model?: string;
+  trim?: string;
+};
+
+export type WatchlistRegisterInput = {
+  vins: string[];
+  events: string[];
+  webhook_url: string;
+  metadata?: Record<string, unknown>;
+  value_alert?: {
+    interval_days?: number;
+    threshold_percent?: number;
+    comparison_days?: number;
+  };
+};
+
 export type APITypes = {
   specs(
     key: string,
@@ -51,6 +76,41 @@ export type APITypes = {
   recallsBatchStatus(key: string, batchId: string): Promise<unknown>;
   recallsBatchResults(key: string, batchId: string): Promise<unknown>;
   recallsBatchDownload(key: string, batchId: string): Promise<string>;
+  recallsCampaigns(key: string, make: string, code: string): Promise<unknown>;
+  recallsCampaignsBulk(
+    key: string,
+    make: string,
+    codes: string[],
+  ): Promise<unknown>;
+  dimensions(key: string, vehicle: DimensionsInput): Promise<unknown>;
+  classify(key: string, imageUrl: string): Promise<unknown>;
+  tco(
+    key: string,
+    vin: string,
+    zip: string,
+    annualMiles: string,
+    years?: string,
+  ): Promise<unknown>;
+  collateralScore(key: string, vehicle: CollateralVehicle): Promise<unknown>;
+  collateralScoreBatchSubmit(
+    key: string,
+    vehicles: unknown[],
+    webhookUrl?: string,
+  ): Promise<unknown>;
+  collateralScoreBatchStatus(key: string, batchId: string): Promise<unknown>;
+  watchlist(key: string, limit?: string, cursor?: string): Promise<unknown>;
+  watchlistRegister(
+    key: string,
+    body: WatchlistRegisterInput,
+  ): Promise<unknown>;
+  watchlistUnregister(key: string, vins: string[]): Promise<unknown>;
+  watchlistDashboard(key: string): Promise<unknown>;
+  watchlistTest(key: string, vin: string): Promise<unknown>;
+  watchlistEvents(
+    key: string,
+    limit?: string,
+    cursor?: string,
+  ): Promise<unknown>;
   ymmOptions(
     key: string,
     dimension?: string,

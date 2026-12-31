@@ -1,6 +1,6 @@
 # CarsXE CLI
 
-Command-line interface for the [CarsXE API](https://carsxe.com). Query vehicle specs, market value, history, recalls (VIN, YMM, or batch), YMM options, ownership, license plates, OBD codes, and more — directly from your terminal or AI agent.
+Command-line interface for the [CarsXE API](https://carsxe.com). Query vehicle specs, market value, history, recalls (VIN, YMM, batch, or campaign code), YMM options, ownership, dimensions, total cost of ownership, collateral scores, license plates, OBD codes, and more — directly from your terminal or AI agent.
 
 ## Requirements
 
@@ -265,6 +265,31 @@ carsxe recalls-batch download --batch-id brb_mnablbn7_wvbaqv > recalls.csv
 
 ---
 
+### `recalls-campaigns` — Recall Campaign Codes
+
+Look up a manufacturer recall campaign code and get the recall behind it. Use `bulk` for 1 to 100 codes of one make.
+
+```bash
+carsxe recalls-campaigns --make <make> --code <code>
+carsxe recalls-campaigns bulk --make <make> --code <code> [--code <code>]...
+```
+
+| Option          | Required | Description                                                         |
+| --------------- | -------- | ------------------------------------------------------------------- |
+| `--make <make>` | Yes      | Vehicle make (e.g. `Volkswagen`)                                    |
+| `--code <code>` | Yes      | Manufacturer campaign code (e.g. `37M2`). Repeatable only in `bulk` |
+
+**Cost:** 5 credits. `bulk` costs 5 credits per matched code. Codes without a match and duplicates are free.
+
+**Examples:**
+
+```bash
+carsxe recalls-campaigns --make volkswagen --code 37M2
+carsxe recalls-campaigns bulk --make volkswagen --code 37M2 --code 24TT
+```
+
+---
+
 ### `lien-theft` — Lien & Theft Check
 
 Check whether a vehicle has active liens or has been reported stolen.
@@ -478,6 +503,141 @@ carsxe ownership vin --vin 1FT8X3BT0BEA61538 --include demographics
 carsxe ownership person --first-name John --last-name Sample --address "123 Example St" --zip 90210
 carsxe ownership address --address "123 Example St" --zip 90210
 carsxe ownership zip --zip 90210 --gender F --min-age 45 --page 1 --limit 15
+```
+
+---
+
+### `dimensions` — Vehicle Dimensions
+
+Get vehicle measurements, parking category, and weight class.
+
+```bash
+carsxe dimensions --vin <vin>
+carsxe dimensions --plate <plate> --state <state>
+carsxe dimensions --year <year> --make <make> --model <model> --trim <trim>
+```
+
+Use exactly one of the three forms.
+
+| Option            | Description                               |
+| ----------------- | ----------------------------------------- |
+| `--vin <vin>`     | Vehicle Identification Number             |
+| `--plate <plate>` | US license plate number                   |
+| `--state <state>` | Two-letter US state code (e.g. `CA`)      |
+| `--year <year>`   | Model year (e.g. `2023`)                  |
+| `--make <make>`   | Vehicle make (e.g. `Toyota`)              |
+| `--model <model>` | Vehicle model (e.g. `Camry`)              |
+| `--trim <trim>`   | Trim level (e.g. `LE`)                    |
+
+If the trim matches several styles, the error lists the exact trims to retry with.
+
+**Cost:** 2 credits for a VIN, 7 credits for a plate.
+
+**Examples:**
+
+```bash
+carsxe dimensions --vin 3TMKB5FNXRM012539
+carsxe dimensions --plate 7XER187 --state CA
+```
+
+---
+
+### `classify` — Dimensions from a Plate Photo
+
+Get the same data as `dimensions` from a photo that shows one US license plate.
+
+```bash
+carsxe classify --image <url>
+```
+
+| Option          | Required | Description                          |
+| --------------- | -------- | ------------------------------------ |
+| `--image <url>` | Yes      | Publicly accessible URL of the image |
+
+**Cost:** 9 credits.
+
+**Example:**
+
+```bash
+carsxe classify --image https://example.com/us-plate.jpg
+```
+
+---
+
+### `tco` — Total Cost of Ownership
+
+Project depreciation, energy, insurance, maintenance, and registration costs. Available on request.
+
+```bash
+carsxe tco --vin <vin> --zip <zip> --annual-miles <miles> [--years <years>]
+```
+
+| Option                   | Required | Description                               |
+| ------------------------ | -------- | ----------------------------------------- |
+| `--vin <vin>`            | Yes      | Vehicle Identification Number             |
+| `--zip <zip>`            | Yes      | 5-digit US ZIP                            |
+| `--annual-miles <miles>` | Yes      | Miles driven per year                     |
+| `--years <years>`        | No       | Years to project, 1 to 30 (default: `5`)  |
+
+**Cost:** 25 credits.
+
+**Example:**
+
+```bash
+carsxe tco --vin 4T1BF1FK6HU280187 --zip 20878 --annual-miles 12000
+```
+
+---
+
+### `collateral-score` — Collateral Score
+
+Score the collateral risk of a vehicle for lenders. Available on request.
+
+```bash
+carsxe collateral-score --vin <vin> --mileage <mileage> --zip <zip> [--loan-term-months <months>]
+```
+
+| Option                        | Required | Description                                                 |
+| ----------------------------- | -------- | ----------------------------------------------------------- |
+| `--vin <vin>`                 | Yes      | Vehicle Identification Number                               |
+| `--mileage <mileage>`         | Yes      | Current odometer reading in miles                           |
+| `--zip <zip>`                 | Yes      | 5-digit US ZIP                                              |
+| `--loan-term-months <months>` | No       | Loan term, 1 to 96 months. Adds a forecast at loan maturity |
+
+**Example:**
+
+```bash
+carsxe collateral-score --vin 3TMKB5FNXRM012539 --mileage 42000 --zip 20878 --loan-term-months 48
+```
+
+---
+
+### `collateral-score-batch` — Bulk Collateral Scores
+
+Score up to 500 vehicles in one batch, then get the progress and results. Available on request. One batch runs per account at a time.
+
+```bash
+carsxe collateral-score-batch submit [--vehicle <vin,mileage,zip[,loan-term-months]>]... [--file <path>] [--webhook-url <url>]
+carsxe collateral-score-batch status --batch-id <id>
+```
+
+| Command / Option         | Required | Description                                           |
+| ------------------------ | -------- | ----------------------------------------------------- |
+| `submit --vehicle`       | *        | `vin,mileage,zip[,loan-term-months]` (repeatable)     |
+| `submit --file <path>`   | *        | JSON file with an array of vehicles                   |
+| `submit --webhook-url`   | No       | HTTPS webhook URL when the batch finishes             |
+| `status --batch-id <id>` | Yes      | Batch ID returned by submit. Has the results when done |
+
+\* At least one of `--vehicle` or `--file` is required on `submit`.
+
+**Example:**
+
+```bash
+echo '[{ "vin": "3TMKB5FNXRM012539", "mileage": 42000, "zip": "20878", "loan_term_months": 48 }]' > vehicles.json
+carsxe collateral-score-batch submit --file vehicles.json
+# { "success": true, "batch_id": "...", "status": "processing", "total": 1 }
+
+carsxe collateral-score-batch status --batch-id 8k2Yw1QeR4tTnVb7XcZa
 ```
 
 ---

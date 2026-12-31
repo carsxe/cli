@@ -12,70 +12,16 @@ import {
   removeSavedKey,
   setSavedKey,
 } from "./config";
-import { renderTable } from "./table";
+import {
+  parseVehicle,
+  readVehiclesFile,
+  type CollateralVehicle,
+} from "./collateralVehicles";
+import { parseInteger } from "./numbers";
+import { collect, fail, formatOpts, run, runText } from "./run";
+import { registerWatchlist } from "./watchlist";
 
 const program = new Command();
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-function resolveKey(): string {
-  // Priority: CARSXE_API_KEY env var > ~/.carsxe/config.json
-  const key = process.env.CARSXE_API_KEY ?? getSavedKey();
-  if (!key) {
-    console.error(
-      "Error: No API key found.\n" +
-        "  Run:  carsxe config set-key <your-api-key>\n" +
-        "  Or:   export CARSXE_API_KEY=<your-api-key>",
-    );
-    process.exit(1);
-  }
-  return key;
-}
-
-function output(data: unknown, raw: boolean, table: boolean): void {
-  if (table) {
-    console.log(renderTable(data));
-  } else {
-    console.log(raw ? JSON.stringify(data) : JSON.stringify(data, null, 2));
-  }
-}
-
-async function run(
-  fn: (key: string) => Promise<unknown>,
-  raw: boolean,
-  table: boolean,
-): Promise<void> {
-  try {
-    const result = await fn(resolveKey());
-    output(result, raw, table);
-    const r = result as { success?: boolean };
-    if (r?.success === false) process.exit(1);
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error(`Error: ${msg}`);
-    process.exit(1);
-  }
-}
-
-function formatOpts(cmd: Command): { raw: boolean; table: boolean } {
-  const opts = cmd.optsWithGlobals() as { raw?: boolean; table?: boolean };
-  return { raw: Boolean(opts.raw), table: Boolean(opts.table) };
-}
-
-function collectVin(value: string, previous: string[]): string[] {
-  return previous.concat(value);
-}
-
-async function runText(fn: (key: string) => Promise<string>): Promise<void> {
-  try {
-    const result = await fn(resolveKey());
-    process.stdout.write(result);
-    if (!result.endsWith("\n")) process.stdout.write("\n");
-  } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err);
-    console.error(`Error: ${msg}`);
-    process.exit(1);
-  }
-}
 
 // ── Global options ─────────────────────────────────────────────────────────
 
@@ -305,12 +251,7 @@ const recallsBatch = program
 recallsBatch
   .command("submit")
   .description("Submit a bulk recalls batch (vins, csv, and/or csv-url)")
-  .option(
-    "--vin <vin>",
-    "VIN to include (repeatable)",
-    collectVin,
-    [] as string[],
-  )
+  .option("--vin <vin>", "VIN to include (repeatable)", collect, [] as string[])
   .option("--csv <csv>", "Inline CSV of VINs (one per line or a vin column)")
   .option("--csv-url <url>", "HTTPS URL to a CSV file of VINs")
   .option("--webhook-url <url>", "HTTPS webhook URL when the batch finishes")
@@ -360,6 +301,45 @@ recallsBatch
   .requiredOption("--batch-id <id>", "Batch ID returned by submit")
   .action(async (opts) => {
     await runText((k) => api.recallsBatchDownload(k, opts.batchId));
+  });
+
+// ── recalls-campaigns ──────────────────────────────────────────────────────
+
+const recallsCampaigns = program
+  .command("recalls-campaigns")
+  .description(
+    "Look up manufacturer recall campaign codes (5 credits per matched code)",
+  );
+
+// The default subcommand, so `recalls-campaigns --make x --code y` works too.
+recallsCampaigns
+  .command("lookup", { isDefault: true })
+  .description("Look up one campaign code (default, 5 credits)")
+  .requiredOption("--make <make>", "Vehicle make (e.g. Volkswagen)")
+  .requiredOption("--code <code>", "Manufacturer campaign code (e.g. 37M2)")
+  .action(async (opts, cmd) => {
+    const { raw, table } = formatOpts(cmd);
+    await run((k) => api.recallsCampaigns(k, opts.make, opts.code), raw, table);
+  });
+
+recallsCampaigns
+  .command("bulk")
+  .description(
+    "Look up 1 to 100 campaign codes for one make (5 credits per matched code)",
+  )
+  .requiredOption("--make <make>", "Vehicle make (e.g. Volkswagen)")
+  .requiredOption(
+    "--code <code>",
+    "Campaign code to include (repeatable)",
+    (value: string, previous?: string[]) => collect(value, previous),
+  )
+  .action(async (opts, cmd) => {
+    const { raw, table } = formatOpts(cmd);
+    await run(
+      (k) => api.recallsCampaignsBulk(k, opts.make, opts.code),
+      raw,
+      table,
+    );
   });
 
 // ── international-vin ──────────────────────────────────────────────────────
@@ -601,6 +581,162 @@ ownership
     );
   });
 
+// ── dimensions ─────────────────────────────────────────────────────────────
+
+const DIMENSIONS_INPUTS = [
+  ["vin"],
+  ["plate", "state"],
+  ["year", "make", "model", "trim"],
+];
+
+program
+  .command("dimensions")
+  .description(
+    "Get vehicle measurements, parking category, and weight class (2 credits for a VIN, 7 for a plate)",
+  )
+  .option("--vin <vin>", "Vehicle Identification Number")
+  .option("--plate <plate>", "US license plate number (requires --state)")
+  .option("--state <state>", "Two-letter US state code (e.g. CA, TX)")
+  .option(
+    "--year <year>",
+    "Vehicle year (requires --make, --model, and --trim)",
+  )
+  .option("--make <make>", "Vehicle make (e.g. Toyota)")
+  .option("--model <model>", "Vehicle model (e.g. Camry)")
+  .option("--trim <trim>", "Vehicle trim level")
+  .action(async (opts, cmd) => {
+    const given = Object.keys(opts);
+    const valid = DIMENSIONS_INPUTS.some(
+      (names) =>
+        names.length === given.length &&
+        names.every((name) => given.includes(name)),
+    );
+    if (!valid) {
+      fail(
+        "Provide exactly one of --vin, --plate with --state, or --year with --make, --model, and --trim",
+      );
+    }
+    const { raw, table } = formatOpts(cmd);
+    await run((k) => api.dimensions(k, opts), raw, table);
+  });
+
+// ── classify ───────────────────────────────────────────────────────────────
+
+program
+  .command("classify")
+  .description(
+    "Get vehicle dimensions from a photo of one US license plate (9 credits)",
+  )
+  .requiredOption("--image <url>", "URL of the image containing the US plate")
+  .action(async (opts, cmd) => {
+    const { raw, table } = formatOpts(cmd);
+    await run((k) => api.classify(k, opts.image), raw, table);
+  });
+
+// ── tco ────────────────────────────────────────────────────────────────────
+
+program
+  .command("tco")
+  .description("Project the total cost of ownership of a vehicle (25 credits)")
+  .requiredOption("--vin <vin>", "Vehicle Identification Number")
+  .requiredOption("--zip <zip>", "5-digit US ZIP")
+  .requiredOption("--annual-miles <miles>", "Miles driven per year")
+  .option("--years <years>", "Years to project, 1 to 30 (default: 5)")
+  .action(async (opts, cmd) => {
+    const { raw, table } = formatOpts(cmd);
+    await run(
+      (k) => api.tco(k, opts.vin, opts.zip, opts.annualMiles, opts.years),
+      raw,
+      table,
+    );
+  });
+
+// ── collateral-score ───────────────────────────────────────────────────────
+
+// Collateral scores are billed in usage units, so the help shows no credit cost.
+program
+  .command("collateral-score")
+  .description("Score the collateral risk of a vehicle for lenders")
+  .requiredOption("--vin <vin>", "Vehicle Identification Number")
+  .requiredOption(
+    "--mileage <mileage>",
+    "Current odometer reading in miles",
+    parseInteger,
+  )
+  .requiredOption("--zip <zip>", "5-digit US ZIP")
+  .option(
+    "--loan-term-months <months>",
+    "Loan term, 1 to 96 months. Adds a forecast at loan maturity",
+    parseInteger,
+  )
+  .action(async (opts, cmd) => {
+    const { raw, table } = formatOpts(cmd);
+    await run(
+      (k) =>
+        api.collateralScore(k, {
+          vin: opts.vin,
+          mileage: opts.mileage,
+          zip: opts.zip,
+          loan_term_months: opts.loanTermMonths,
+        }),
+      raw,
+      table,
+    );
+  });
+
+// ── collateral-score-batch ─────────────────────────────────────────────────
+
+const collateralScoreBatch = program
+  .command("collateral-score-batch")
+  .description(
+    "Submit and retrieve bulk collateral scores (up to 500 vehicles)",
+  );
+
+collateralScoreBatch
+  .command("submit")
+  .description("Submit a collateral score batch (vehicle and/or file)")
+  .option(
+    "--vehicle <vin,mileage,zip[,loan-term-months]>",
+    "Vehicle to include (repeatable)",
+    (value: string, previous?: CollateralVehicle[]) =>
+      collect(parseVehicle(value), previous),
+  )
+  .option(
+    "--file <path>",
+    "JSON file with an array of vehicles (vin, mileage, zip, loan_term_months)",
+  )
+  .option("--webhook-url <url>", "HTTPS webhook URL when the batch finishes")
+  .action(async (opts, cmd) => {
+    if (!opts.vehicle && !opts.file) {
+      fail("Provide at least one of --vehicle or --file");
+    }
+    const { raw, table } = formatOpts(cmd);
+    await run(
+      async (k) => {
+        const vehicles: unknown[] = [
+          ...(opts.vehicle ?? []),
+          ...(opts.file ? readVehiclesFile(opts.file) : []),
+        ];
+        return api.collateralScoreBatchSubmit(k, vehicles, opts.webhookUrl);
+      },
+      raw,
+      table,
+    );
+  });
+
+collateralScoreBatch
+  .command("status")
+  .description("Check a collateral score batch and get its results when done")
+  .requiredOption("--batch-id <id>", "Batch ID returned by submit")
+  .action(async (opts, cmd) => {
+    const { raw, table } = formatOpts(cmd);
+    await run(
+      (k) => api.collateralScoreBatchStatus(k, opts.batchId),
+      raw,
+      table,
+    );
+  });
+
 // ── images ─────────────────────────────────────────────────────────────────
 
 program
@@ -647,6 +783,13 @@ program
     const { raw, table } = cmd.parent.opts();
     await run((k) => api.obd(k, opts.code), raw, table);
   });
+
+// ── watchlist (hidden) ─────────────────────────────────────────────────────
+
+// VIN Watchlist is not enabled in production yet, so its endpoints return 404.
+// Until it is, these commands stay out of --help and the README. To release them,
+// follow "CLI endpoint coverage" in integrations/README.md.
+if (process.env.CARSXE_ENABLE_WATCHLIST === "1") registerWatchlist(program);
 
 // ── Parse ──────────────────────────────────────────────────────────────────
 

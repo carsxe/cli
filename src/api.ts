@@ -1,8 +1,15 @@
-import type { APITypes } from "./types";
+import type { CollateralVehicle } from "./collateralVehicles";
+import type {
+  APITypes,
+  DimensionsInput,
+  WatchlistRegisterInput,
+} from "./types";
 
 const BASE_URL = "https://api.carsxe.com";
 const SOURCE = "cli";
 const TIMEOUT_MS = 30_000;
+// For slow calls. The API can finish and bill them after a client gives up.
+const LONG_TIMEOUT_MS = 130_000;
 
 type Params = Record<string, string | undefined>;
 
@@ -23,8 +30,15 @@ function buildUrl(
 async function throwWithBody(res: Response): Promise<never> {
   let detail = "";
   try {
-    const body = (await res.json()) as { message?: string };
+    const body = (await res.json()) as {
+      message?: string;
+      trim_options?: string[];
+    };
     if (body?.message) detail = ` — ${body.message}`;
+    // `dimensions` lists the exact trims to retry with.
+    if (body?.trim_options?.length) {
+      detail += `\nTrim options:\n  ${body.trim_options.join("\n  ")}`;
+    }
   } catch {
     /* response body is not JSON */
   }
@@ -35,10 +49,11 @@ async function getResponse(
   apiKey: string,
   endpoint: string,
   params: Params,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<Response> {
   const url = buildUrl(endpoint, apiKey, params);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch(url, { signal: controller.signal });
@@ -53,23 +68,26 @@ async function doGet(
   apiKey: string,
   endpoint: string,
   params: Params = {},
+  timeoutMs?: number,
 ): Promise<unknown> {
-  const res = await getResponse(apiKey, endpoint, params);
+  const res = await getResponse(apiKey, endpoint, params, timeoutMs);
   return res.json();
 }
 
-async function doPost(
+async function sendJson(
+  method: "POST" | "DELETE",
   apiKey: string,
   endpoint: string,
   body: Record<string, unknown>,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<unknown> {
   const url = buildUrl(endpoint, apiKey);
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
   try {
     res = await fetch(url, {
-      method: "POST",
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
       signal: controller.signal,
@@ -79,6 +97,23 @@ async function doPost(
   }
   if (!res.ok) return throwWithBody(res);
   return res.json();
+}
+
+function doPost(
+  apiKey: string,
+  endpoint: string,
+  body: Record<string, unknown>,
+  timeoutMs?: number,
+): Promise<unknown> {
+  return sendJson("POST", apiKey, endpoint, body, timeoutMs);
+}
+
+function doDelete(
+  apiKey: string,
+  endpoint: string,
+  body: Record<string, unknown>,
+): Promise<unknown> {
+  return sendJson("DELETE", apiKey, endpoint, body);
 }
 
 export const api: APITypes = {
@@ -166,6 +201,80 @@ export const api: APITypes = {
       batchId,
     });
     return res.text();
+  },
+  recallsCampaigns(key: string, make: string, code: string) {
+    return doGet(key, "v1/recalls-campaigns", { make, code }, LONG_TIMEOUT_MS);
+  },
+  recallsCampaignsBulk(key: string, make: string, codes: string[]) {
+    return doPost(
+      key,
+      "v1/recalls-campaigns/bulk",
+      { make, codes },
+      LONG_TIMEOUT_MS,
+    );
+  },
+  dimensions(key: string, vehicle: DimensionsInput) {
+    return doGet(key, "v1/vehicle/dimensions", vehicle, LONG_TIMEOUT_MS);
+  },
+  classify(key: string, imageUrl: string) {
+    return doPost(
+      key,
+      "v1/vehicle/classify",
+      { upload_url: imageUrl },
+      LONG_TIMEOUT_MS,
+    );
+  },
+  tco(
+    key: string,
+    vin: string,
+    zip: string,
+    annualMiles: string,
+    years?: string,
+  ) {
+    return doGet(
+      key,
+      "v1/vehicle/tco",
+      { vin, zip, annual_miles: annualMiles, years },
+      LONG_TIMEOUT_MS,
+    );
+  },
+  collateralScore(key: string, vehicle: CollateralVehicle) {
+    return doPost(key, "v1/vehicle/collateral-score", vehicle, LONG_TIMEOUT_MS);
+  },
+  collateralScoreBatchSubmit(
+    key: string,
+    vehicles: unknown[],
+    webhookUrl?: string,
+  ) {
+    return doPost(
+      key,
+      "v1/vehicle/collateral-score/batch",
+      { vehicles, webhook_url: webhookUrl },
+      LONG_TIMEOUT_MS,
+    );
+  },
+  collateralScoreBatchStatus(key: string, batchId: string) {
+    return doGet(key, "v1/vehicle/collateral-score/batch", {
+      batch_id: batchId,
+    });
+  },
+  watchlist(key: string, limit?: string, cursor?: string) {
+    return doGet(key, "v1/watchlist", { limit, cursor });
+  },
+  watchlistRegister(key: string, body: WatchlistRegisterInput) {
+    return doPost(key, "v1/watchlist/register", body, LONG_TIMEOUT_MS);
+  },
+  watchlistUnregister(key: string, vins: string[]) {
+    return doDelete(key, "v1/watchlist/unregister", { vins });
+  },
+  watchlistDashboard(key: string) {
+    return doGet(key, "v1/watchlist/dashboard");
+  },
+  watchlistTest(key: string, vin: string) {
+    return doPost(key, "v1/watchlist/test", { vin });
+  },
+  watchlistEvents(key: string, limit?: string, cursor?: string) {
+    return doGet(key, "v1/watchlist/events", { limit, cursor });
   },
   ymmOptions(
     key: string,
