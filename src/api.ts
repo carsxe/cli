@@ -286,63 +286,6 @@ export const api: APITypes = {
   ) {
     return doGet(key, "v1/ymm-options", { dimension, year, make, model, trim });
   },
-  ownershipVin(key: string, vin: string, include?: string) {
-    return doGet(key, "v1/ownership/vin", { vin, include });
-  },
-  ownershipPerson(
-    key: string,
-    firstName: string,
-    lastName: string,
-    address: string,
-    zip: string,
-    include?: string,
-  ) {
-    return doGet(key, "v1/ownership/person", {
-      first_name: firstName,
-      last_name: lastName,
-      address,
-      zip,
-      include,
-    });
-  },
-  ownershipAddress(
-    key: string,
-    address: string,
-    zip: string,
-    include?: string,
-    variant?: string,
-  ) {
-    return doGet(key, "v1/ownership/address", {
-      address,
-      zip,
-      include,
-      variant,
-    });
-  },
-  ownershipZip(
-    key: string,
-    zip: string,
-    gender?: string,
-    minAge?: string,
-    maxAge?: string,
-    income?: string,
-    page?: string,
-    limit?: string,
-    include?: string,
-    variant?: string,
-  ) {
-    return doGet(key, "v1/ownership/zip", {
-      zip,
-      gender,
-      min_age: minAge,
-      max_age: maxAge,
-      income,
-      page,
-      limit,
-      include,
-      variant,
-    });
-  },
   images(
     key: string,
     make: string,

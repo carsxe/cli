@@ -12,7 +12,7 @@ test("the CLI reports its package version", () => {
 test("help includes the commands shipped in 1.2.0", () => {
   const help = runCli("--help");
   assert.equal(help.status, 0, help.stderr);
-  const commands = ["recalls-ymm", "recalls-batch", "ymm-options", "ownership"];
+  const commands = ["recalls-ymm", "recalls-batch", "ymm-options"];
   for (const command of commands) {
     assert.match(help.stdout, new RegExp(`^  ${command}\\s`, "m"));
   }
@@ -127,87 +127,5 @@ test("ymm-options omits absent filters and encodes supplied filters", () => {
     ],
     "ymm-options",
     "dimension=variants&year=2024&make=Toyota&model=Camry&trim=XSE+V6",
-  );
-});
-
-test("ownership vin sends vin and include", () => {
-  assertGet(
-    [
-      "ownership",
-      "vin",
-      "--vin",
-      "1HGCM82633A004352",
-      "--include",
-      "emails,phones",
-    ],
-    "ownership/vin",
-    "vin=1HGCM82633A004352&include=emails%2Cphones",
-  );
-});
-
-test("ownership person maps first_name and last_name", () => {
-  assertGet(
-    [
-      "ownership",
-      "person",
-      "--first-name",
-      "Alex",
-      "--last-name",
-      "Sample",
-      "--address",
-      "123 Main St",
-      "--zip",
-      "02108-1234",
-      "--include",
-      "phones",
-    ],
-    "ownership/person",
-    "first_name=Alex&last_name=Sample&address=123+Main+St&zip=02108-1234&include=phones",
-  );
-});
-
-test("ownership address sends the variant and omits an unset include", () => {
-  assertGet(
-    [
-      "ownership",
-      "address",
-      "--address",
-      "123 Main St",
-      "--zip",
-      "02108",
-      "--variant",
-      "compliance",
-    ],
-    "ownership/address",
-    "address=123+Main+St&zip=02108&variant=compliance",
-  );
-});
-
-test("ownership zip maps min_age and max_age with the other filters", () => {
-  assertGet(
-    [
-      "ownership",
-      "zip",
-      "--zip",
-      "02108",
-      "--gender",
-      "F",
-      "--min-age",
-      "25",
-      "--max-age",
-      "54",
-      "--income",
-      "K",
-      "--page",
-      "2",
-      "--limit",
-      "10",
-      "--include",
-      "emails",
-      "--variant",
-      "vehicle_history",
-    ],
-    "ownership/zip",
-    "zip=02108&gender=F&min_age=25&max_age=54&income=K&page=2&limit=10&include=emails&variant=vehicle_history",
   );
 });

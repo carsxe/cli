@@ -1,6 +1,6 @@
 # CarsXE CLI
 
-Command-line interface for the [CarsXE API](https://carsxe.com). Query vehicle specs, market value, history, recalls (VIN, YMM, batch, or campaign code), YMM options, ownership, dimensions, total cost of ownership, collateral scores, license plates, OBD codes, and more — directly from your terminal or AI agent.
+Command-line interface for the [CarsXE API](https://carsxe.com). Query vehicle specs, market value, history, recalls (VIN, YMM, batch, or campaign code), YMM options, dimensions, total cost of ownership, collateral scores, license plates, OBD codes, and more — directly from your terminal or AI agent.
 
 ## Requirements
 
@@ -439,70 +439,6 @@ carsxe ymm-options
 carsxe ymm-options --year 2023
 carsxe ymm-options --dimension models --year 2023 --make Toyota
 carsxe ymm-options --dimension variants --year 2025 --make Lexus
-```
-
----
-
-### `ownership` — Owner & Resident Lookup (Enterprise)
-
-Look up registered owners and residents. Available on Enterprise plans only. All four lookups share the same API key entitlement.
-
-```bash
-carsxe ownership vin --vin <vin> [--include <include>]
-carsxe ownership person --first-name <name> --last-name <name> --address <address> --zip <zip> [--include <include>]
-carsxe ownership address --address <address> --zip <zip> [--include <include>] [--variant <variant>]
-carsxe ownership zip --zip <zip> [--gender <gender>] [--min-age <age>] [--max-age <age>] [--income <income>] [--page <page>] [--limit <limit>] [--include <include>] [--variant <variant>]
-```
-
-`--include` is a comma-separated subset of `demographics,emails,phones,vehicle_history`. Omit it to get everything.
-
-#### `ownership vin`
-
-| Option                | Required | Description                   |
-| --------------------- | -------- | ----------------------------- |
-| `--vin <vin>`         | Yes      | Vehicle Identification Number |
-| `--include <include>` | No       | Response sections to include  |
-
-#### `ownership person`
-
-| Option                  | Required | Description                                      |
-| ----------------------- | -------- | ------------------------------------------------ |
-| `--first-name <name>`   | Yes      | First name (max 50 characters)                   |
-| `--last-name <name>`    | Yes      | Last name (max 50 characters)                    |
-| `--address <address>`   | Yes      | Street address only, no city/state               |
-| `--zip <zip>`           | Yes      | 5-digit US ZIP, optionally ZIP+4                 |
-| `--include <include>`   | No       | Response sections to include                     |
-
-#### `ownership address`
-
-| Option                  | Required | Description                                              |
-| ----------------------- | -------- | -------------------------------------------------------- |
-| `--address <address>`   | Yes      | Street address only, no city/state                       |
-| `--zip <zip>`           | Yes      | 5-digit US ZIP, optionally ZIP+4                         |
-| `--include <include>`   | No       | Response sections to include                             |
-| `--variant <variant>`   | No       | Legacy alias (`vehicle_history` or `compliance`)         |
-
-#### `ownership zip`
-
-| Option                  | Required | Description                                      |
-| ----------------------- | -------- | ------------------------------------------------ |
-| `--zip <zip>`           | Yes      | Exactly 5-digit US ZIP                           |
-| `--gender <gender>`     | No       | `M` or `F`                                       |
-| `--min-age <age>`       | No       | Minimum age (whole number)                       |
-| `--max-age <age>`       | No       | Maximum age (whole number)                       |
-| `--income <income>`     | No       | Income code or label (e.g. `F`, `K`)             |
-| `--page <page>`         | No       | Page number (default `1`)                        |
-| `--limit <limit>`       | No       | Page size (default `15`, max `100`)              |
-| `--include <include>`   | No       | Response sections to include                     |
-| `--variant <variant>`   | No       | Legacy alias (`vehicle_history`)                 |
-
-**Examples:**
-
-```bash
-carsxe ownership vin --vin 1FT8X3BT0BEA61538 --include demographics
-carsxe ownership person --first-name John --last-name Sample --address "123 Example St" --zip 90210
-carsxe ownership address --address "123 Example St" --zip 90210
-carsxe ownership zip --zip 90210 --gender F --min-age 45 --page 1 --limit 15
 ```
 
 ---
